@@ -28,9 +28,13 @@ def test_tiaohou_registry_is_valid_immutable_and_has_zero_eligible_until_scanned
     rep = tiaohou_table.coverage_report()
     assert rep["total_slots"] == 120
     assert rep["engine_eligible"] == 0
+    assert rep["text_status"]["secondary_transcribed"] + rep["text_status"]["variants_unresolved"] >= 119
     assert tiaohou_table.lookup_tiaohou("己", "午").text_status == "variants_unresolved"
-    assert tiaohou_table.lookup_tiaohou("甲", "申").applicability_status == "seasonal_context_only"
-    assert tiaohou_table.lookup_tiaohou("甲", "戌").applicability_status == "seasonal_context_only"
+    assert "取癸为要，次用丙火" in (tiaohou_table.lookup_tiaohou("己", "午").base_passage_diplomatic or "")
+    assert "须己壬兼用" in (tiaohou_table.lookup_tiaohou("辛", "午").base_passage_diplomatic or "")
+    assert tiaohou_table.lookup_tiaohou("甲", "申").applicability_status == "month_specific"
+    assert tiaohou_table.lookup_tiaohou("甲", "戌").applicability_status == "month_specific"
+    assert tiaohou_table.lookup_tiaohou("乙", "丑").text_status == "unsourced"
     assert isinstance(tiaohou_table.TIAOHOU_120, types.MappingProxyType)
     with pytest.raises(TypeError):
         tiaohou_table.TIAOHOU_120[("甲", "子")] = tiaohou_table.lookup_tiaohou("甲", "酉")

@@ -1,0 +1,17 @@
+{
+  "work": "窮通寶鑑",
+  "source": "Chinese Wikisource (zh.wikisource.org)",
+  "fetched_at_utc": "2026-12-26T05:49:20.735299+00:00",
+  "entries": [
+    {
+      "title": "穷通宝鉴",
+      "file": "穷通宝鉴.wiki.txt",
+      "revid": 2294674,
+      "rev_timestamp": "2023-06-14T13:49:39Z",
+      "oldid_url": "https://zh.wikisource.org/w/index.php?oldid=2294674",
+      "accessed_at_utc": "2026-12-26T05:49:20.735299+00:00",
+      "bytes": 99998,
+      "sha256": "8ba17242f116583de2e10172e006f5ce5f74b23ccfc0bd24b886be135e9f20bd"
+    }
+  ]
+}

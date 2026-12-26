@@ -16,8 +16,13 @@ correspondence remedies or school-divergence claims.
 """
 from __future__ import annotations
 
+import json
+import pathlib
 import types
 from dataclasses import dataclass
+
+STUDY_ROOT = pathlib.Path(__file__).resolve().parent.parent
+FROZEN_PASSAGES_JSON = STUDY_ROOT / "sources" / "qiongtong_baojian_wikisource" / "qiongtong_120_passages.json"
 
 STEMS = "甲乙丙丁戊己庚辛壬癸"
 BRANCHES = "子丑寅卯辰巳午未申酉戌亥"
@@ -294,6 +299,13 @@ _SEED_LIST: list[TiaohouEntry] = [
 ]
 
 
+def _load_frozen_passages() -> tuple[dict, dict]:
+    if not FROZEN_PASSAGES_JSON.is_file():
+        return {}, {}
+    data = json.loads(FROZEN_PASSAGES_JSON.read_text(encoding="utf-8"))
+    return data, data.get("passages", {})
+
+
 def _build_registry(seeds: list[TiaohouEntry]) -> types.MappingProxyType:
     seed_map: dict[tuple[str, str], TiaohouEntry] = {}
     for entry in seeds:
@@ -301,20 +313,62 @@ def _build_registry(seeds: list[TiaohouEntry]) -> types.MappingProxyType:
         if key in seed_map:
             raise ValueError(f"Duplicate seed entry for {key}")
         seed_map[key] = entry
+
+    meta, passages = _load_frozen_passages()
+    wiki_witness = (
+        Witness(
+            witness_id=f"zh-wikisource-rev-{meta.get('revid', 'unknown')}",
+            work_title="《穷通宝鉴》 (Chinese Wikisource digital witness)",
+            attribution_layer="editorial_table",
+            source_type="website",
+            locator=f"revid={meta.get('revid', '')}",
+            edition_title="Chinese Wikisource (simplified script)",
+            url=meta.get("oldid_url", ""),
+            local_scan_path="sources/qiongtong_baojian_wikisource/穷通宝鉴.wiki.txt",
+            scan_sha256=meta.get("witness_sha256", ""),
+        )
+        if meta
+        else None
+    )
+
     raw: dict[tuple[str, str], TiaohouEntry] = {}
     for stem in STEMS:
         for branch in BRANCHES:
-            raw[(stem, branch)] = seed_map.get(
-                (stem, branch),
-                TiaohouEntry(
+            p = passages.get(f"{stem}_{branch}")
+            seed = seed_map.get((stem, branch))
+            if p and p.get("diplomatic_text") and wiki_witness:
+                # Preserve quarantined variant flag for 己/午 until printed scan collation.
+                t_status = (
+                    "variants_unresolved"
+                    if seed and seed.text_status == "variants_unresolved"
+                    else "secondary_transcribed"
+                )
+                app_status = p["applicability_status"]
+                raw[(stem, branch)] = TiaohouEntry(
+                    day_stem=stem,
+                    month_branch=branch,
+                    text_status=t_status,
+                    applicability_status=app_status,
+                    encoding_status=seed.encoding_status if seed else "unencoded",
+                    witnesses=(wiki_witness, *(seed.witnesses if seed else ())),
+                    base_passage_diplomatic=p["diplomatic_text"],
+                    variants_notes=(seed.variants_notes if seed else ""),
+                    clauses=(seed.clauses if seed else ()),
+                    caveats=(
+                        seed.caveats
+                        if seed
+                        else "Frozen from Chinese Wikisource digital witness; printed-scan double-check and clause encoding still owed."
+                    ),
+                )
+            else:
+                raw[(stem, branch)] = seed or TiaohouEntry(
                     day_stem=stem,
                     month_branch=branch,
                     text_status="unsourced",
                     applicability_status="applicability_unresolved",
                     encoding_status="unencoded",
-                    caveats="Not yet sourced from a verified 《窮通寶鑑》 edition.",
-                ),
-            )
+                    caveats="Missing in frozen Chinese Wikisource witness; needs alternate edition.",
+                )
     return types.MappingProxyType(raw)
 
 
