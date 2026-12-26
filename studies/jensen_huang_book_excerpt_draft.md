@@ -9,7 +9,7 @@
 
 This draft publishes only the minimum technically necessary material concerning documented public-role milestones. It is **deliberately incomplete**, is **not a portrait of the person**, and does **not** claim that BaZi caused, predicted, announced, or explains any documented event.
 
-- **Included (whitelisted):** Documented public corporate-governance role transitions and listed congressional appearances from `2026-11-12` through `2026-12-03` (as recorded in `studies/public/jensen-huang.md`; primary links pending independent operator verification).
+- **Included (whitelisted):** Public corporate-governance role transitions and listed congressional appearances from `2026-11-12` through `2026-12-03` **recorded in the study file (pending independent primary-link verification)** (`studies/public/jensen-huang.md`).
 - **Excluded by default:** Health, mortality, marriage, children, family inferences, private relationships, residence, undisclosed wealth, stock price movements, personal motives, mental states, scandal, character diagnosis, moral verdicts, and any prediction of future events or corporate performance.
 - **Company vs. person:** NVIDIA's history is not equated with any individual's personal destiny.
 
@@ -24,7 +24,7 @@ This draft publishes only the minimum technically necessary material concerning 
 | Outcome cutoff | `2026-12-26` |
 | Pre-outcome seal (SHA-256) | `7413543b06570a7c0086d6a3bf9837dde0f876ecf205f5177e938f1c1a0f849e` *(self-attested local UTC clock; not anchored to an external timestamp log)* |
 | Engine provenance | `fc915fb758b634708057a8f74e784cfab99d2944` (`engine_dirty = false`) |
-| Birth-data provenance | Publicly reported date `1963-02-17` (`Asia/Taipei`, male); **exact birth hour unknown (`hour_known = false`)**. No hour pillar is assumed or reverse-engineered from public milestones. |
+| Birth-data provenance | Widely reported public biographical date `1963-02-17` (`Asia/Taipei`, male; **not independently verified from a primary civil record for this draft**); **exact birth hour unknown (`hour_known = false`)**. No hour pillar is assumed or reverse-engineered from public milestones. |
 | Snapshot selection | Two fixed midyear snapshots (`2026-07-01` and `2027-07-01`). Not a full `立春`-to-`立春` sweep and not a monthly-pillar timeline of November–December 2026. |
 
 ---
@@ -87,7 +87,7 @@ Within the sealed worksheet (`study-b8393d911108c3c4/blind_read.md`), the analys
 
 ---
 
-## Layer 4 — Public-Record Fact (Pending Independent Verification)
+## Layer 4 — Public-Record Claims Transcribed in the Study File (Pending Independent Verification)
 
 > **Verification Requirement:** The four items below are reproduced verbatim as recorded in `studies/public/jensen-huang.md` (lines 23 and 34–37). **The operator must independently verify each primary link and exact wording before any book publication.**
 
@@ -100,19 +100,26 @@ Within the sealed worksheet (`study-b8393d911108c3c4/blind_read.md`), the analys
 
 ## Layer 5 — Post-Outcome Comparison (Non-Causal Rubric)
 
-Every comparison below follows the four-state rubric (`supported comparison` / `ambiguous` / `contrary` / `not testable`). No item is claimed as empirical validation or causation.
+Every comparison below follows the four-state outcome-testing rubric (`supported comparison` / `ambiguous` / `contrary` / `not testable`). Under strict outcome-testing standards, all five items below are **`not testable`**. No item is claimed as empirical validation or causation.
 
 | Comparison question | Sealed worksheet content | Public-record dates (pending link verification) | Status | Why |
 |---|---|---|---|---|
-| Month-Command pressure + simultaneous support/authority (`2026-07-01`) | Mixed terrain: `FULL_FORCE 寅申沖` alongside `戊` support and `丙` authority (`E-21`, `E-18-scope`, `E-23-scope` open) | Resignation (`2026-11-12`) followed 11 days later by unanimous reinstatement (`2026-11-23`) | **ambiguous** | Reversal/tension is one interpretive analogy for mixed clash + support, but the sealed sheet is a `07-01` snapshot, not a `Nov` monthly sweep, and `正財格` vs. `從財` remains open. |
-| Authority / institutional scrutiny analogy (`丙正官` + `寅申沖`) | Visible `丙正官` with open `丙辛` gate (`NOT_MET`) and `E-21` ambiguity | House closed-door interview (`2026-12-01`); Senate Banking open hearing listing (`2026-12-03`) | **ambiguous** | Formal congressional oversight provides a structural analogy to visible `正官`, yet the worksheet never predicted hearings, legislation, or regulatory appearances, and `丙辛` remains unresolved. |
+| Month-Command pressure + simultaneous support/authority (`2026-07-01`) | Mixed terrain: `FULL_FORCE 寅申沖` alongside `戊` support and `丙` authority (`E-21`, `E-18-scope`, `E-23-scope` open) | Resignation (`2026-11-12`) followed 11 days later by unanimous reinstatement (`2026-11-23`) | **not testable** | The sealed worksheet did not predict corporate transitions, is a `07-01` snapshot rather than a November monthly sweep, and leaves `正財格` vs. `從財` and `E-21`/`E-18-scope`/`E-23-scope` open. |
+| Authority / institutional scrutiny (`丙正官` + `寅申沖`) | Visible `丙正官` with open `丙辛` gate (`NOT_MET`) and `E-21` ambiguity | House closed-door interview (`2026-12-01`); Senate Banking open hearing listing (`2026-12-03`) | **not testable** | The worksheet never predicted hearings, legislation, or regulatory appearances, and `丙辛` remains unresolved. |
 | Exact `2026-11` / `2026-12` timing or `大運交接` seam | Midyear `07-01` snapshots only; no monthly pillars or exact seam date | Specific November–December 2026 dates | **not testable** | Missing birth hour (`hour_known = false`) and midyear snapshot scope cannot resolve monthly triggers or exact decade-seam dates. |
-| Natal formation (`正財格` vs. `從財` vs. `N25`) | `UNDETERMINED`; `special_formation_gate` escalated | Four governance/oversight events | **not testable** | Public corporate events do not identify a person's birth hour or resolve unruled `E-19` / `Patch 3` criteria. |
+| Natal formation (`正財格` vs. `從財` vs. `N25`) | `UNDETERMINED`; `special_formation_gate` escalated | Four governance/oversight entries | **not testable** | Public corporate events do not identify a person's birth hour or resolve unruled `E-19` / `Patch 3` criteria. |
 | `2027-07-01` `丁未` contrast period | No listed clashes; repeated visible `丁七殺`; hidden `己` | *(Outside outcome cutoff `2026-12-26`)* | **not testable** | Future period beyond the `2026-12-26` cutoff; no claim is made. |
+
+### Post-Hoc Retrospective Analogies (Zero Evidentiary Weight)
+
+The two analogies below are strictly **post-hoc, non-evidentiary interpretive comparisons** noted after inspecting the transcribed study file. They are not predictions, near-hits, or outcome tests:
+
+- **Mixed clash + support (`2026-07-01`):** Disruption followed by reversal (`2026-11-12` / `2026-11-23`, pending verification) can be discussed purely as a post-hoc analogy to mixed `寅申沖` + `戊`/`丙`, carrying zero evidentiary weight.
+- **Visible `正官`:** Formal congressional oversight (`2026-12-01` / `2026-12-03`, pending verification) can be discussed purely as a post-hoc structural analogy to visible `丙正官`, carrying zero evidentiary weight.
 
 **Template comparison statement:**
 
-> "The sealed worksheet identified **mixed Month-Command clash (`寅申沖`), visible `正官`/`正印`, and four open `合/破` escalations** as one of several competing structural readings for the `2026-07-01` snapshot. The public record separately records **four November–December 2026 role-transition and congressional-oversight dates** (pending independent operator verification of primary links). Their juxtaposition illustrates how this interpretive framework was applied; it does not establish causation or predictive validity, and the alternative readings (**`從財` hypothesis, `N25` `壬辰` hour case, `E-21`/`E-18-scope`/`E-23-scope` branches, and missing birth hour**) remain unresolved."
+> "The sealed worksheet identified **mixed Month-Command clash (`寅申沖`), visible `正官`/`正印`, and four open `合/破` escalations** as one of several competing structural readings for the `2026-07-01` snapshot. Recorded separately in the study file (pending independent primary-link verification) are **four November–December 2026 role-transition and congressional-oversight dates**. This retrospective juxtaposition illustrates the worksheet's structure only; it is not an outcome test and carries no causal, evidentiary, or predictive weight. Alternative readings (**`從財` hypothesis, `N25` `壬辰` hour case, `E-21`/`E-18-scope`/`E-23-scope` branches, and missing birth hour**) remain unresolved."
 
 ---
 
@@ -120,7 +127,7 @@ Every comparison below follows the four-state rubric (`supported comparison` / `
 
 A disciplined reading must give full weight to what lies outside the chart:
 
-- **Ordinary explanations:** Board governance decisions, executive leadership dynamics, shareholder expectations, U.S. export-control policy, U.S.–China technology competition, congressional committee schedules, and timing explain why public CEO transitions and oversight hearings occur, with no metaphysical mechanism required.
+- **Ordinary explanations:** Board governance decisions, executive leadership dynamics, shareholder expectations, U.S. export-control policy, U.S.–China technology competition, congressional committee schedules, and timing are ordinary explanatory candidates requiring historical investigation, without assigning personal motives or causes.
 - **What the chart could not tell us:** It did not supply the birth hour, did not resolve `E-21` / `E-18-scope` / `E-23-scope` / `Patch 3`, did not certify whether `2026` acts as rescue or pressure, did not model November–December monthly pillars, and says nothing about private life, motives, merit, or future outcomes.
 - **Editorial checklist remaining before publication:**
   1. Operator independently verifies all four primary URLs, titles, dates, and exact phrasing.
