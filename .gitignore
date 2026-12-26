@@ -1,0 +1,13 @@
+# Secrets and local private data
+.env
+*_local/
+*.key
+
+# Python caches
+__pycache__/
+.pytest_cache/
+*.pyc
+
+# Raw personal chart outputs
+*_private_*.json
+*_private_*.md
