@@ -1,12 +1,11 @@
-"""Private Study — Four-Classic Deep Read Runner (local only, never pushed).
+"""Private Study — Four-Classic Deep Read Runner (uses REMOTE Moonshot API).
 
-Uses `study_env` to import the public repo's deterministic `resolver` read-only.
-Strips personal identity (name, birth date, city, raw input record) before calling
-`kimi-k3.1-pro` (single-shot, zero tools, streaming). Writes output strictly to
-a gitignored `*_private_*.md` path inside `pillarmind-study/studies/`.
-
-Usage (Windows PowerShell):
-    python experiments/classical_deep_read.py "1969-07-05 09:32" "Manila" "male"
+NOTE ON DATA GOVERNANCE:
+  - Although this repository has zero Git remotes, running this script TRANSMITS
+    the identity-stripped Stage 1 structural JSON to `https://api.moonshot.ai/v1`.
+  - For non-public persons, obtain explicit consent before running.
+  - Every run creates a NEW immutable SHA-256 sealed folder inside `studies/sealed/`
+    (gitignored) — previous studies are never overwritten.
 """
 from __future__ import annotations
 
@@ -15,57 +14,58 @@ import datetime as dt
 import json
 import os
 import pathlib
+import re
 import sys
 import winreg
 
 from openai import OpenAI
 
 STUDY_ROOT = pathlib.Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(STUDY_ROOT))
+if str(STUDY_ROOT) not in sys.path:
+    sys.path.insert(0, str(STUDY_ROOT))
 
 import study_env  # noqa: E402, F401
 from resolver import resolve_chart  # noqa: E402
-from resolver.projection import project_v1  # noqa: E402
+from seal_study import create_blind_seal  # noqa: E402
 
 BASE_URL = "https://api.moonshot.ai/v1"
 MODEL = "kimi-k3.1-pro"
-OUT_FILE = STUDY_ROOT / "studies" / "_private_deep_read_latest.md"
+SEALED_ROOT = STUDY_ROOT / "studies" / "sealed"
 
 SYSTEM_PROMPT = """You are a senior Classical Chinese BaZi (子平八字) scholar working inside a private, human-in-the-loop research study.
-You are given ONLY identity-stripped deterministic Stage 1 Resolved Field Maps (natal, 2026 annual + active decade, and 2027 annual + active decade).
-Do NOT recompute or contradict any pillar, hidden stem, void, combination, clash, harm, destruction, punishment, or escalation in the provided JSON.
+You are given ONLY identity-stripped deterministic Stage 1 Resolved Field Maps (natal map once, plus midyear 07-01 snapshots for 2026 and 2027).
+Do NOT recompute or alter any pillar, hidden stem, void, combination, clash, harm, destruction, punishment, or escalation in the provided JSON. If you notice an internal inconsistency or missing data, report it separately rather than silently fixing it.
 Where any item is `ESCALATED` or `UNDETERMINED`, lay out EVERY candidate cleanly without guessing one as settled.
 
-Perform a rigorous, honest **Four-Classic Comparative Study** in clear English with exact Classical Chinese terms beside every technical point (and clearly distinguish 原文 vs. later commentary vs. uncertain recollection — never fabricate a verbatim quote if uncertain):
+Perform a rigorous, honest **Four-Classic Comparative Study** in clear English with exact Classical Chinese terms beside every technical point (and clearly distinguish 原文 vs. paraphrase vs. unverified memory recollection — never fabricate a verbatim quote if uncertain):
 
 1. **Observed Structural Map (Layer 1 Summary)**
-   - Four Pillars (`四柱`), Day Master (`日主`), hidden stems (`藏干`), Natal Void (`空亡` — explicitly distinguishing note-only vs. schools that weigh void), and the key natal vs. transit-activated relations.
-   - Note every open `ESCALATED` item (`E-21`, `E-23-scope`, `special_formation_gate`, etc.).
+   - Four (or Three, if hour unknown) Pillars (`四柱`), Day Master (`日主`), hidden stems (`藏干`), Natal Void (`空亡` — note-only vs. schools that weigh void), and natal vs. transit-activated relations.
+   - List every open `ESCALATED` item (`E-21`, `E-23-scope`, `special_formation_gate`, etc.).
 
 2. **《窮通寶鑑》 Lens — Climate & Exact Stem Prescription (`調候`)**
-   - Give the classical Day-Stem × Birth-Month prescription (mark clearly if citing from memory vs. exact verified text).
-   - Check each named stem against this chart's actual visible stems, hidden stems, roots, and blockers — distinguishing `透干` (visible) from hidden/absent.
-   - Evaluate whether the active `大運` and 2026 / 2027 `流年` supply or withhold those exact stems.
+   - Give the classical Day-Stem × Birth-Month prescription (mark clearly if memory-based rather than scan-verified).
+   - Check each named stem against actual visible stems, hidden stems, roots, and blockers — separating Day Master self from other visible stems.
+   - Note whether the active `大運` and midyear 2026 / 2027 snapshots supply or withhold those stems.
 
 3. **《子平真詮》 Lens — Formation, `順用`/`逆用`, `相神`, and `成敗救應`**
-   - Examine Month Command (`月令`), `格局` proposal, `順用` vs. `逆用` (plus `偏印` / `陽刃` / `建祿月劫` nuances if relevant).
-   - Identify candidate `相神` and assess `成格` / `敗格` / `救應` / `帶忌` under both the natal chart and the active `大運` + 2026 / 2027 `流年` (per ch. 26 `成格/變格` & ch. 28 `透清`).
-   - Address `special_formation_gate` (`化格`/`從格`/`專旺格`) explicitly rather than assuming absence.
+   - Month Command (`月令`), `格局` proposal, `順用` vs. `逆用` (`偏印` / `陽刃` / `建祿月劫` nuances if relevant), candidate `相神`, and `成格/敗格/救應/帶忌`.
+   - Address `special_formation_gate` (`化格`/`從格`/`專旺格`) explicitly.
 
 4. **《滴天髓》 Lens — `旺衰`, Rooting (`根氣`), Flow (`流通`), and Bridge (`通關`)**
-   - Critically examine borderline strength questions (e.g., where a simple numeric score flags `weak`, weigh Month Command pressure against actual branch roots, `印` support, `比劫` peers, and any transit `三合`/`三會` frame).
-   - Trace qi flow (`流通`) top row vs. bottom row and identify where conflict or excess stalls and what bridges it (`通關`).
+   - Weigh Month Command pressure against actual branch roots, `印` support, `比劫` peers, and any active `三合`/`三會` frame.
+   - Trace qi flow (`流通`) top row vs. bottom row and identify bridges (`通關`).
 
 5. **《神峰通考》 Lens — Structural Disease & Medicine (`病藥說`)**
-   - Name the chart's clearest structural bottleneck(s) (`病`) and candidate medicine(s) (`藥`), explicitly flagging where 《神峰通考》 diverges from or adds nuance beyond the other three classics.
+   - Name the clearest structural bottleneck(s) (`病`) and candidate medicine(s) (`藥`), noting where 《神峰通考》 adds nuance beyond the other three classics.
 
-6. **Active Terrain: Current Decade (`大運`), 2026 (`丙午`), and 2027 (`丁未`)**
-   - Separate what the natal chart already holds from what the decade and each annual pillar add.
+6. **Active Terrain: Current Decade (`大運`), 2026 Midyear (`丙午`), and 2027 Midyear (`丁未`)**
+   - Separate natal holdings from what the decade and each annual pillar add (explicitly note that these are 07-01 midyear snapshots, not full 立春-to-立春 transition sweeps).
    - Lay out every `ESCALATED` interaction with all candidates side by side.
-   - Note honest structural-load areas (classic elemental load observations only — zero fatalistic event claims, zero medical diagnoses or mortality predictions, zero financial/legal verdicts). Keep human agency and free will intact throughout.
+   - Zero fatalistic event claims, zero medical diagnoses/mortality predictions, zero financial/legal verdicts. Keep free will intact.
 
-7. **Where the Public Autonomous Mirror (`v2`) Differs From This Deep Read**
-   - Concisely highlight 2–4 nuances this Four-Classic study sees that a short unsupervised public card necessarily simplifies or leaves open (so the researcher can see what belongs in the Private Study vs. what could safely be promoted later).
+7. **Where a Public Autonomous Card (`v2`) Necessarily Simplifies This Read**
+   - Highlight 2–4 nuances belonging in the Private Study rather than an unsupervised public card.
 """
 
 
@@ -80,16 +80,22 @@ def get_api_key() -> str:
     raise SystemExit("MOONSHOT_API_KEY not found in environment or HKCU\\Environment.")
 
 
-def strip_identity(fm: dict) -> dict:
-    """Remove birth date, time, city, zone, sex, raw input notes, and palaces beyond technical data."""
+def _strip_common(fm: dict, *, include_natal_pillars: bool) -> dict:
     keep_keys = (
-        "day_master", "pillars", "void", "formation",
+        "day_master", "void", "formation",
         "branch_combinations", "branch_combination_failures", "half_frames", "branch_tokens",
         "stem_combinations", "stem_tokens",
         "clashes", "harms", "destructions", "punishments",
         "eliminations", "omissions", "escalations", "worlds",
     )
     out = {k: fm[k] for k in keep_keys if k in fm}
+    pillars = fm.get("pillars") or {}
+    if include_natal_pillars:
+        out["pillars"] = {k: v for k, v in pillars.items() if k.startswith("natal.")}
+    if "annual" in pillars:
+        out["annual_pillar"] = pillars["annual"]
+    if "decade" in pillars:
+        out["decade_pillar"] = pillars["decade"]
     if "decade" in fm and isinstance(fm["decade"], dict):
         inf = fm["decade"].get("in_force") or {}
         out["decade"] = {
@@ -102,7 +108,34 @@ def strip_identity(fm: dict) -> dict:
     return out
 
 
-def build_payload(birth: dt.datetime, city: str, sex: str, hour_known: bool) -> str:
+def strip_identity(fm: dict) -> dict:
+    """Single-map identity-stripped extractor (preserves annual & decade pillars; omits chart_id & raw input)."""
+    return _strip_common(fm, include_natal_pillars=True)
+
+
+def assert_no_identity_leaks(obj: object, forbidden_substrings: list[str], path: str = "$") -> None:
+    """Recursively verify no forbidden identity token appears anywhere in a payload."""
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            assert_no_identity_leaks(k, forbidden_substrings, f"{path}.<key:{k}>")
+            assert_no_identity_leaks(v, forbidden_substrings, f"{path}.{k}")
+    elif isinstance(obj, (list, tuple)):
+        for i, item in enumerate(obj):
+            assert_no_identity_leaks(item, forbidden_substrings, f"{path}[{i}]")
+    elif isinstance(obj, str):
+        for secret in forbidden_substrings:
+            if not secret:
+                continue
+            pattern = (
+                rf"\b{re.escape(secret)}\b"
+                if re.fullmatch(r"[A-Za-z]+", secret) and len(secret) <= 6
+                else re.escape(secret)
+            )
+            if re.search(pattern, obj, re.IGNORECASE):
+                raise ValueError(f"Identity leak detected at {path}: matched forbidden token")
+
+
+def build_payload(birth: dt.datetime, city: str, sex: str, hour_known: bool) -> dict:
     natal = resolve_chart(birth, city, sex, hour_known=hour_known)
     t2026 = resolve_chart(
         birth, city, sex,
@@ -116,47 +149,48 @@ def build_payload(birth: dt.datetime, city: str, sex: str, hour_known: bool) -> 
         layers=("decade", "annual"),
         hour_known=hour_known,
     )
-    bundle = {
+    payload = {
         "hour_known": hour_known,
-        "chart_id": project_v1(natal)["chart_id"],
-        "natal_map": strip_identity(natal),
-        "active_2026_map": strip_identity(t2026),
-        "active_2027_map": strip_identity(t2027),
+        "natal_map": _strip_common(natal, include_natal_pillars=True),
+        "active_2026_midyear_07_01": _strip_common(t2026, include_natal_pillars=False),
+        "active_2027_midyear_07_01": _strip_common(t2027, include_natal_pillars=False),
     }
-    return json.dumps(bundle, ensure_ascii=False, indent=2)
+    forbidden = [birth.date().isoformat(), str(birth.year), city, "male", "female"]
+    assert_no_identity_leaks(payload, forbidden)
+    return payload
 
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("birth", help="ISO birth datetime or date, e.g. '1969-07-05 09:32'")
-    p.add_argument("city", help="Birth city, e.g. 'Manila'")
-    p.add_argument("sex", choices=("male", "female"))
-    p.add_argument("--hour-unknown", action="store_true")
-    p.add_argument("--out", type=pathlib.Path, default=OUT_FILE)
+    p.add_argument("--input-file", type=pathlib.Path, required=True, help="Local JSON with birth, city, sex, hour_known, blindness_mode")
     args = p.parse_args()
 
-    birth = dt.datetime.fromisoformat(args.birth)
-    body = build_payload(birth, args.city, args.sex, hour_known=not args.hour_unknown)
+    cfg = json.loads(args.input_file.read_text(encoding="utf-8"))
+    birth = dt.datetime.fromisoformat(cfg["birth"])
+    city = str(cfg["city"])
+    sex = str(cfg["sex"])
+    hour_known = bool(cfg.get("hour_known", True))
+    blindness_mode = str(cfg.get("blindness_mode", "sealed_identity_known_retrospective"))
+    outcome_cutoff = str(cfg.get("outcome_cutoff", ""))
+
+    payload = build_payload(birth, city, sex, hour_known=hour_known)
+    user_text = "Identity-stripped Stage 1 Resolved Field Maps:\n\n" + json.dumps(payload, ensure_ascii=False, indent=2)
 
     client = OpenAI(api_key=get_api_key(), base_url=BASE_URL, timeout=600.0, max_retries=0)
-    print(f"Streaming private Four-Classic deep read to {MODEL} ({len(body):,} chars)...", flush=True)
+    print(f"Streaming private Four-Classic deep read to REMOTE API {MODEL} ({len(user_text):,} chars)...", flush=True)
     stream = client.chat.completions.create(
         model=MODEL,
         messages=[
             {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": "Identity-stripped Stage 1 Resolved Field Maps:\n\n" + body},
+            {"role": "user", "content": user_text},
         ],
         stream=True,
         stream_options={"include_usage": True},
     )
 
     text_parts: list[str] = []
-    reasoning_parts: list[str] = []
     finish_reason = None
-    pt = ct = tt = 0
-    r_chars = t_chars = 0
-    last_report = 0
-
+    pt = ct = tt = r_chars = t_chars = last_report = 0
     for chunk in stream:
         if getattr(chunk, "usage", None):
             pt = chunk.usage.prompt_tokens or pt
@@ -167,29 +201,39 @@ def main() -> None:
         choice = chunk.choices[0]
         if choice.finish_reason:
             finish_reason = choice.finish_reason
-        delta = choice.delta
-        rc = getattr(delta, "reasoning_content", None)
+        rc = getattr(choice.delta, "reasoning_content", None)
         if rc:
-            reasoning_parts.append(rc)
             r_chars += len(rc)
-        if delta.content:
-            text_parts.append(delta.content)
-            t_chars += len(delta.content)
-        total_now = r_chars + t_chars
-        if total_now - last_report >= 2000:
-            last_report = total_now
+        if choice.delta.content:
+            text_parts.append(choice.delta.content)
+            t_chars += len(choice.delta.content)
+        if r_chars + t_chars - last_report >= 2000:
+            last_report = r_chars + t_chars
             print(f"  progress: reasoning={r_chars:,} chars | content={t_chars:,} chars", flush=True)
 
-    header = (
-        f"<!-- PRIVATE FOUR-CLASSIC DEEP STUDY | model: {MODEL} | finish_reason: {finish_reason} | "
-        f"prompt_tokens: {pt} | completion_tokens: {ct} | total_tokens: {tt} -->\n\n"
+    if finish_reason != "stop":
+        raise RuntimeError(f"Incomplete model stream (finish_reason={finish_reason!r}); refusing to seal as complete.")
+
+    provenance = {
+        **study_env.engine_provenance(),
+        "model": MODEL,
+        "remote_api": BASE_URL,
+        "finish_reason": finish_reason,
+        "prompt_tokens": pt,
+        "completion_tokens": ct,
+        "total_tokens": tt,
+    }
+    seal_info = create_blind_seal(
+        SEALED_ROOT,
+        preregistration={"blindness_mode": blindness_mode, "hour_known": hour_known, "outcome_cutoff": outcome_cutoff},
+        analysis_input=payload,
+        prompt_text=SYSTEM_PROMPT + "\n\n---\n\n" + user_text,
+        blind_read_md="".join(text_parts),
+        provenance=provenance,
+        blindness_mode=blindness_mode,
+        outcome_cutoff=outcome_cutoff,
     )
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(header + "".join(text_parts), encoding="utf-8")
-    if reasoning_parts:
-        args.out.with_suffix(".reasoning.md").write_text("".join(reasoning_parts), encoding="utf-8")
-    print(f"Done -> {args.out}")
-    print(f"finish_reason={finish_reason} | prompt={pt} | completion={ct} | total={tt}")
+    print("Sealed study:", json.dumps(seal_info, indent=2))
 
 
 if __name__ == "__main__":

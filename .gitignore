@@ -8,6 +8,7 @@ __pycache__/
 .pytest_cache/
 *.pyc
 
-# Raw personal chart outputs
+# Raw personal chart outputs and sealed study packages
 *_private_*.json
 *_private_*.md
+studies/sealed/
