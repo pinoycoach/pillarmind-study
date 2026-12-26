@@ -23,6 +23,7 @@ from dataclasses import dataclass
 
 STUDY_ROOT = pathlib.Path(__file__).resolve().parent.parent
 FROZEN_PASSAGES_JSON = STUDY_ROOT / "sources" / "qiongtong_baojian_wikisource" / "qiongtong_120_passages.json"
+DRAFT_CLAUSES_JSON = STUDY_ROOT / "sources" / "qiongtong_baojian_wikisource" / "qiongtong_120_clauses_draft.json"
 
 STEMS = "甲乙丙丁戊己庚辛壬癸"
 BRANCHES = "子丑寅卯辰巳午未申酉戌亥"
@@ -271,11 +272,32 @@ _SEED_LIST: list[TiaohouEntry] = [
     TiaohouEntry(
         day_stem="己",
         month_branch="午",
-        text_status="variants_unresolved",
-        applicability_status="month_specific",
-        encoding_status="unencoded",
-        variants_notes="QUARANTINED: Earlier draft listed (壬, 丙), whereas common transmitted tables give (癸, 丙) — e.g. 調候不能無癸，土潤不能無丙. Do not encode until primary scan resolves.",
-        caveats="Quarantined pending primary edition check; strictly non-operational.",
+        text_status="secondary_transcribed",
+        applicability_status="seasonal_context_only",
+        encoding_status="draft",
+        clauses=(
+            Clause(
+                clause_id="ji-wu-ord",
+                kind="ordered",
+                operator="SEQUENCE",
+                stems=(
+                    StemSpec("癸", role="主", priority=1, presence="unspecified", polarity="preferred"),
+                    StemSpec("丙", role="佐", priority=2, presence="unspecified", polarity="preferred"),
+                ),
+                condition_text="Resolved from frozen Wikisource 三夏己土: 取癸为要，次用丙火 (printed-scan check still owed).",
+            ),
+            Clause(
+                clause_id="ji-wu-proh-wu",
+                kind="prohibited",
+                operator="NOT_APPLICABLE",
+                stems=(
+                    StemSpec("戊", role="忌", priority=None, presence="unspecified", polarity="prohibited"),
+                ),
+                condition_text="卻忌戊癸化合 (verify conditional scope on scan).",
+            ),
+        ),
+        variants_notes="RESOLVED vs. earlier memory draft: earlier note listed (壬, 丙); frozen Wikisource rev 2294674 reads 取癸为要，次用丙火 (癸, 丙). Printed-scan double-check still owed.",
+        caveats="Draft from frozen Chinese Wikisource 三夏己土 seasonal passage; printed-scan double-check still owed.",
     ),
     TiaohouEntry(
         day_stem="丙",
@@ -299,11 +321,41 @@ _SEED_LIST: list[TiaohouEntry] = [
 ]
 
 
-def _load_frozen_passages() -> tuple[dict, dict]:
+def _load_frozen_passages() -> tuple[dict, dict, dict]:
     if not FROZEN_PASSAGES_JSON.is_file():
-        return {}, {}
+        return {}, {}, {}
     data = json.loads(FROZEN_PASSAGES_JSON.read_text(encoding="utf-8"))
-    return data, data.get("passages", {})
+    drafts: dict = {}
+    if DRAFT_CLAUSES_JSON.is_file():
+        drafts = json.loads(DRAFT_CLAUSES_JSON.read_text(encoding="utf-8")).get("clauses", {})
+    return data, data.get("passages", {}), drafts
+
+
+def _deserialize_clauses(raw_list: list[dict]) -> tuple[Clause, ...]:
+    out: list[Clause] = []
+    for c in raw_list:
+        stems = tuple(
+            StemSpec(
+                stem=s["stem"],
+                role=s.get("role", "unspecified"),
+                priority=s.get("priority"),
+                presence=s.get("presence", "unspecified"),
+                polarity=s.get("polarity", "preferred"),
+            )
+            for s in c.get("stems", [])
+        )
+        out.append(
+            Clause(
+                clause_id=c["clause_id"],
+                kind=c["kind"],
+                operator=c["operator"],
+                stems=stems,
+                condition_text=c.get("condition_text", ""),
+                fallback_clause_id=c.get("fallback_clause_id", ""),
+                consequence_text=c.get("consequence_text", ""),
+            )
+        )
+    return tuple(out)
 
 
 def _build_registry(seeds: list[TiaohouEntry]) -> types.MappingProxyType:
@@ -314,7 +366,7 @@ def _build_registry(seeds: list[TiaohouEntry]) -> types.MappingProxyType:
             raise ValueError(f"Duplicate seed entry for {key}")
         seed_map[key] = entry
 
-    meta, passages = _load_frozen_passages()
+    meta, passages, drafts = _load_frozen_passages()
     wiki_witness = (
         Witness(
             witness_id=f"zh-wikisource-rev-{meta.get('revid', 'unknown')}",
@@ -334,30 +386,33 @@ def _build_registry(seeds: list[TiaohouEntry]) -> types.MappingProxyType:
     raw: dict[tuple[str, str], TiaohouEntry] = {}
     for stem in STEMS:
         for branch in BRANCHES:
-            p = passages.get(f"{stem}_{branch}")
+            pkey = f"{stem}_{branch}"
+            p = passages.get(pkey)
             seed = seed_map.get((stem, branch))
             if p and p.get("diplomatic_text") and wiki_witness:
-                # Preserve quarantined variant flag for 己/午 until printed scan collation.
-                t_status = (
-                    "variants_unresolved"
-                    if seed and seed.text_status == "variants_unresolved"
-                    else "secondary_transcribed"
-                )
-                app_status = p["applicability_status"]
+                if seed and seed.clauses:
+                    clauses = seed.clauses
+                    enc_status = seed.encoding_status
+                elif drafts.get(pkey):
+                    clauses = _deserialize_clauses(drafts[pkey])
+                    enc_status = "draft"
+                else:
+                    clauses = ()
+                    enc_status = "unencoded"
                 raw[(stem, branch)] = TiaohouEntry(
                     day_stem=stem,
                     month_branch=branch,
-                    text_status=t_status,
-                    applicability_status=app_status,
-                    encoding_status=seed.encoding_status if seed else "unencoded",
+                    text_status="secondary_transcribed",
+                    applicability_status=p["applicability_status"],
+                    encoding_status=enc_status,
                     witnesses=(wiki_witness, *(seed.witnesses if seed else ())),
                     base_passage_diplomatic=p["diplomatic_text"],
                     variants_notes=(seed.variants_notes if seed else ""),
-                    clauses=(seed.clauses if seed else ()),
+                    clauses=clauses,
                     caveats=(
                         seed.caveats
                         if seed
-                        else "Frozen from Chinese Wikisource digital witness; printed-scan double-check and clause encoding still owed."
+                        else "Frozen from Chinese Wikisource digital witness with draft clause extraction; printed-scan double-check and manual clause review still owed."
                     ),
                 )
             else:
@@ -367,7 +422,7 @@ def _build_registry(seeds: list[TiaohouEntry]) -> types.MappingProxyType:
                     text_status="unsourced",
                     applicability_status="applicability_unresolved",
                     encoding_status="unencoded",
-                    caveats="Missing in frozen Chinese Wikisource witness; needs alternate edition.",
+                    caveats="Missing in frozen Chinese Wikisource witness (and not found in ctext); needs printed edition scan.",
                 )
     return types.MappingProxyType(raw)
 

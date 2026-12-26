@@ -28,9 +28,13 @@ def test_tiaohou_registry_is_valid_immutable_and_has_zero_eligible_until_scanned
     rep = tiaohou_table.coverage_report()
     assert rep["total_slots"] == 120
     assert rep["engine_eligible"] == 0
-    assert rep["text_status"]["secondary_transcribed"] + rep["text_status"]["variants_unresolved"] >= 119
-    assert tiaohou_table.lookup_tiaohou("己", "午").text_status == "variants_unresolved"
-    assert "取癸为要，次用丙火" in (tiaohou_table.lookup_tiaohou("己", "午").base_passage_diplomatic or "")
+    assert rep["text_status"]["secondary_transcribed"] == 119
+    assert rep["encoding_status"]["draft"] == 119
+    ji_wu = tiaohou_table.lookup_tiaohou("己", "午")
+    assert ji_wu.text_status == "secondary_transcribed"
+    assert ji_wu.encoding_status == "draft"
+    assert [s.stem for s in ji_wu.clauses[0].stems] == ["癸", "丙"]
+    assert "取癸为要，次用丙火" in (ji_wu.base_passage_diplomatic or "")
     assert "须己壬兼用" in (tiaohou_table.lookup_tiaohou("辛", "午").base_passage_diplomatic or "")
     assert tiaohou_table.lookup_tiaohou("甲", "申").applicability_status == "month_specific"
     assert tiaohou_table.lookup_tiaohou("甲", "戌").applicability_status == "month_specific"
@@ -38,6 +42,13 @@ def test_tiaohou_registry_is_valid_immutable_and_has_zero_eligible_until_scanned
     assert isinstance(tiaohou_table.TIAOHOU_120, types.MappingProxyType)
     with pytest.raises(TypeError):
         tiaohou_table.TIAOHOU_120[("甲", "子")] = tiaohou_table.lookup_tiaohou("甲", "酉")
+
+
+def test_upstream_follower_fix_bundle_matches_contract():
+    patch_dir = STUDY_ROOT / "experiments" / "yinde_upstream_patch"
+    assert (patch_dir / "follower_fix.py").is_file()
+    assert (patch_dir / "tiaohou_stem_fix.md").is_file()
+    assert (patch_dir / "dual_slot_design.md").is_file()
 
 
 def test_dual_slot_keeps_unverified_rows_non_operational_and_tristate():
