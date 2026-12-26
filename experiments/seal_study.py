@@ -9,6 +9,7 @@ Important epistemic limits:
 """
 from __future__ import annotations
 
+import csv
 import datetime as dt
 import hashlib
 import json
@@ -16,6 +17,14 @@ import pathlib
 import secrets
 
 SEAL_SCHEMA = "pillarmind.study-seal/v1"
+LEDGER_FIELDS = (
+    "study_id",
+    "created_at_utc",
+    "blindness_mode",
+    "outcome_cutoff",
+    "pre_outcome_seal_sha256",
+    "post_outcome_seal_sha256",
+)
 
 
 def canonical_json_bytes(obj: object) -> bytes:
@@ -153,3 +162,45 @@ def create_post_outcome_seal(
         "pre_outcome_seal_sha256": pre_seal,
         "post_outcome_seal_sha256": post_seal,
     }
+
+
+def export_hash_ledger_row(study_dir: pathlib.Path) -> dict:
+    """Return a non-identifying hash-only ledger row for a verified sealed study."""
+    ok, errs = verify_seal(study_dir)
+    if not ok:
+        raise ValueError(f"Cannot export hash ledger row; seal failed: {errs}")
+
+    manifest = json.loads((study_dir / "blind_manifest.json").read_text(encoding="utf-8"))
+    pre_seal = (study_dir / "pre_outcome_seal.sha256").read_text(encoding="utf-8").strip()
+    post_seal_path = study_dir / "post_outcome" / "post_outcome_seal.sha256"
+    post_seal = post_seal_path.read_text(encoding="utf-8").strip() if post_seal_path.is_file() else ""
+
+    return {
+        "study_id": manifest["study_id"],
+        "created_at_utc": manifest["created_at_utc"],
+        "blindness_mode": manifest["blindness_mode"],
+        "outcome_cutoff": manifest.get("outcome_cutoff", ""),
+        "pre_outcome_seal_sha256": pre_seal,
+        "post_outcome_seal_sha256": post_seal,
+    }
+
+
+def append_hash_ledger(study_dir: pathlib.Path, ledger_csv: pathlib.Path) -> dict:
+    """Idempotently record/update a study's hash-only row in a sorted UTF-8 CSV ledger."""
+    row = export_hash_ledger_row(study_dir)
+    ledger_csv.parent.mkdir(parents=True, exist_ok=True)
+
+    rows_by_id: dict[str, dict] = {}
+    if ledger_csv.is_file():
+        with ledger_csv.open("r", encoding="utf-8", newline="") as fh:
+            for existing in csv.DictReader(fh):
+                if existing.get("study_id"):
+                    rows_by_id[existing["study_id"]] = {k: existing.get(k, "") for k in LEDGER_FIELDS}
+    rows_by_id[row["study_id"]] = row
+
+    ordered = sorted(rows_by_id.values(), key=lambda r: (r["created_at_utc"], r["study_id"]))
+    with ledger_csv.open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=LEDGER_FIELDS, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(ordered)
+    return row

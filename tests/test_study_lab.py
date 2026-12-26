@@ -151,3 +151,58 @@ def test_engine_provenance_records_commit_and_hashes():
     assert len(prov["engine_commit"]) == 40
     assert "resolver/resolve.py" in prov["module_sha256"]
     assert "yinde/follower.py" in prov["module_sha256"]
+
+
+def test_hash_ledger_export_contains_only_non_identifying_hashes(tmp_path):
+    info = seal_study.create_blind_seal(
+        tmp_path,
+        preregistration={"question": "synthetic ledger test"},
+        analysis_input={"birth_note": "SENSITIVE_PROSE_MUST_NOT_APPEAR"},
+        prompt_text="prompt",
+        blind_read_md="PRIVATE_WORKSHEET_BODY",
+        provenance={"model": "test"},
+        study_id="study-ledger-test",
+    )
+    sdir = pathlib.Path(info["study_dir"])
+    ledger = tmp_path / "ledger" / "sealed_hashes.csv"
+
+    row1 = seal_study.append_hash_ledger(sdir, ledger)
+    assert tuple(row1.keys()) == seal_study.LEDGER_FIELDS
+    assert row1["pre_outcome_seal_sha256"] == info["pre_outcome_seal_sha256"]
+    assert row1["post_outcome_seal_sha256"] == ""
+
+    post = seal_study.create_post_outcome_seal(
+        sdir,
+        public_record={"events": []},
+        comparison_md="comparison",
+    )
+    row2 = seal_study.append_hash_ledger(sdir, ledger)
+    assert row2["post_outcome_seal_sha256"] == post["post_outcome_seal_sha256"]
+
+    text = ledger.read_text(encoding="utf-8")
+    assert "SENSITIVE_PROSE_MUST_NOT_APPEAR" not in text
+    assert "PRIVATE_WORKSHEET_BODY" not in text
+    lines = [ln for ln in text.splitlines() if ln.strip()]
+    assert len(lines) == 2  # header + exactly 1 idempotent row
+
+
+def test_gitignore_blocks_private_vault_and_sealed_studies():
+    import subprocess
+
+    gi = (STUDY_ROOT / ".gitignore").read_text(encoding="utf-8")
+    for pattern in ("studies/sealed/", "*_private_*.json", "*_private_*.md", "vault/", "private_people/"):
+        assert pattern in gi
+
+    tracked = subprocess.check_output(
+        ["git", "-C", str(STUDY_ROOT), "ls-files"],
+        text=True,
+        encoding="utf-8",
+    ).splitlines()
+    forbidden = [
+        p for p in tracked
+        if ("_private_" in p and p.endswith((".json", ".md")))
+        or p.startswith(("studies/sealed/", "vault/", "private_people/"))
+        or p.endswith(".env")
+        or "/.env" in p
+    ]
+    assert forbidden == [], f"Forbidden private files tracked in git: {forbidden}"

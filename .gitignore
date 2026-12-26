@@ -1,7 +1,15 @@
 # Secrets and local private data
 .env
+.env.*
 *_local/
 *.key
+*.pem
+*.p12
+
+# Offline private-people vault and identity mappings
+vault/
+private_people/
+*_identity*
 
 # Python caches
 __pycache__/

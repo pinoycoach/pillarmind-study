@@ -1,0 +1,2 @@
+study_id,created_at_utc,blindness_mode,outcome_cutoff,pre_outcome_seal_sha256,post_outcome_seal_sha256
+study-b8393d911108c3c4,2026-12-26T06:25:00.922798+00:00,sealed_identity_known_retrospective,2026-12-26,7413543b06570a7c0086d6a3bf9837dde0f876ecf205f5177e938f1c1a0f849e,f42b3da7f71abf56ba29ea74cc84793be5c77c1dbba7c2faf4e86f08e281867e
