@@ -559,7 +559,7 @@ def _short_cell(items: list[str]) -> str:
     return "; ".join(items).replace("|", "/")
 
 
-def render_folio_markdown(folio: dict) -> str:
+def render_folio_markdown(folio: dict, *, notes_md: str = "") -> str:
     """Render an inspectable UTF-8 Markdown folio (keeps private custodian key summary-only)."""
     ab = folio["layer7_ablation"]
     bp = ab["birth_provenance"]
@@ -689,6 +689,8 @@ def render_folio_markdown(folio: dict) -> str:
         "| `T24`–`T35` (`戊申` year) | `prospective` | *(freeze before `立春` 2028)* | *(keep separate)* | *(record post-window)* | *(pending)* |",
         "",
     ])
+    if notes_md.strip():
+        lines.extend(["---", "", notes_md.strip(), ""])
     return "\n".join(lines)
 
 
@@ -698,6 +700,7 @@ def seal_folio(
     ledger_csv: pathlib.Path,
     *,
     preregistration: dict,
+    notes_md: str = "",
 ) -> dict:
     """Optionally seal the folio immutably into `studies/sealed/` and append to hash-only ledger."""
     # Never place the custodian key inside the blinded analysis_input if masking is active.
@@ -709,7 +712,7 @@ def seal_folio(
     ab["without_hour"] = {k: v for k, v in ab["without_hour"].items() if k != "fm"}
     analysis_input["layer7_ablation"] = ab
 
-    md = render_folio_markdown(folio)
+    md = render_folio_markdown(folio, notes_md=notes_md)
     seal_info = create_blind_seal(
         sealed_parent,
         preregistration=preregistration,
