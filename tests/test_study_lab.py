@@ -13,6 +13,7 @@ sys.path.insert(0, str(STUDY_ROOT))
 
 import study_env  # noqa: E402
 import classical_deep_read  # noqa: E402
+import davinci_folio  # noqa: E402
 import dual_slot_yinde  # noqa: E402
 import seal_study  # noqa: E402
 import tiaohou_table  # noqa: E402
@@ -299,3 +300,62 @@ def test_gitignore_blocks_private_vault_and_sealed_studies():
             check=False,
         )
         assert res.returncode == 0, f".gitignore failed to ignore private path: {sample}"
+
+
+def test_jie_intervals_returns_36_monotonic_intervals():
+    ivs = davinci_folio.jie_intervals(2026, 3)
+    assert len(ivs) == 36
+    assert ivs[0]["jie_name"] == "立春"
+    assert ivs[0]["start_utc"].startswith("2026-02-")
+    assert ivs[-1]["end_utc"].startswith("2029-02-")
+    for prev, curr in zip(ivs, ivs[1:]):
+        assert prev["end_utc"] == curr["start_utc"]
+        assert prev["start_utc"] < prev["end_utc"]
+
+
+def test_davinci_folio_ablation_and_claim_ledger_flag_hour_dependence():
+    # Trump-structure-like synthetic test with summer 三會 巳午未 requiring the hour pillar 巳.
+    subject = {
+        "label": "synthetic_summer_hour_dep",
+        "birth_local": dt.datetime(1946, 6, 14, 10, 54),
+        "tz": "America/New_York",
+        "sex": "male",
+        "hour_known": True,
+        "source_class": "secondary_test",
+    }
+    ab = davinci_folio.build_provenance_and_ablation(subject)
+    assert ab["with_hour"] is not None
+    assert "natal.hour" in ab["with_hour"]["pillars"]
+    assert "natal.hour" not in ab["without_hour"]["pillars"]
+    # Birth provenance and textual provenance stay cleanly separated.
+    assert ab["birth_provenance"]["source_class"] == "secondary_test"
+    assert "text_status" in ab["textual_provenance"]["tiaohou_entry"]
+
+    claims = davinci_folio.build_claim_ledger(ab)
+    by_id = {c["claim_id"]: c for c in claims}
+    assert "CLM-FORMATION" in by_id
+    assert by_id["CLM-FORMATION"]["hour_dependent"] is True
+    assert "CLM-TIAOHOU" in by_id
+    assert by_id["CLM-TIAOHOU"]["gates_status"] == "NON_OPERATIONAL"
+
+
+def test_decoy_batch_strips_identifiers_and_maps_custodian_key():
+    target = {
+        "label": "TARGET_SECRET_NAME",
+        "birth_local": dt.datetime(1980, 7, 10, 10, 0),
+        "tz": "America/New_York",
+        "sex": "male",
+        "hour_known": True,
+    }
+    decoys = [
+        {"label": "DECOY_ONE", "birth_local": dt.datetime(1975, 7, 12, 11, 0), "tz": "UTC", "sex": "male", "hour_known": True},
+        {"label": "DECOY_TWO", "birth_local": dt.datetime(1982, 7, 14, 9, 0), "tz": "UTC", "sex": "male", "hour_known": True},
+    ]
+    batch, key = davinci_folio.build_decoy_batch(target, decoys, seed=42)
+    assert len(batch) == 3
+    assert key["batch_size"] == 3
+    serialized = repr(batch)
+    for forbidden in ("TARGET_SECRET_NAME", "DECOY_ONE", "DECOY_TWO", "1980-07-10", "America/New_York"):
+        assert forbidden not in serialized
+    roles = {v["role"] for v in key["mapping"].values()}
+    assert roles == {"target", "decoy_1", "decoy_2"}
