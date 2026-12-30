@@ -217,7 +217,7 @@ def evaluate_dual_slot(field_map: dict, *, registry_override=None) -> dict:
 
     # Remedies & tri-state school comparison: ONLY operational when eligible.
     remedies: list[dict] = []
-    if fuyi_el is not None and fuyi_el in CORRESPONDENCE and fuyi_slot["verification_status"] != "open_tie_review":
+    if fuyi_el is not None and fuyi_el in CORRESPONDENCE and fuyi_slot["verification_status"] == "verified_rule":
         remedies.append(
             _correspondence_row(
                 school=f"扶抑 ({fuyi_slot['path']})",
@@ -229,14 +229,15 @@ def evaluate_dual_slot(field_map: dict, *, registry_override=None) -> dict:
         )
 
     schools_diverge: bool | None = None
-    if th.engine_eligible and fuyi_el is not None:
+    if th.engine_eligible:
         primary_specs = [
             s for c in th.clauses if c.kind in ("ordered", "joint", "required") for s in c.stems if s.polarity in ("required", "preferred")
         ]
         if primary_specs:
             lead_spec = primary_specs[0]
             lead_el = STEM_ELEMENT[lead_spec.stem]
-            schools_diverge = (lead_el != fuyi_el)
+            if fuyi_el is not None:
+                schools_diverge = (lead_el != fuyi_el)
             remedies.append(
                 _correspondence_row(
                     school="調候 (verified primary)",

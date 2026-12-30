@@ -3,7 +3,7 @@
 Based on `audits/kimi_yinde_correspondence_review.md` and prototyped in `experiments/dual_slot_yinde.py`.
 
 ## Why
-On extreme summer (`巳午未`) and winter (`亥子丑`) charts, `yinde` currently outputs a **single** collapsed `correspondences[0]` row from `扶抑` (e.g., `Earth / Center / yellow-ochre` on `己酉 · 庚午 · 辛巳 · 癸巳`), leaving `調候` (`Water / North / black-indigo-deep navy`) invisible whenever `yinde` is in `F1–F4` or `climate.py` returns `None`.
+On extreme summer (`巳午未`) and winter (`亥子丑`) charts, `yinde` currently outputs a **single** collapsed `correspondences[0]` row from `扶抑` (e.g., `Earth / Center / yellow-ochre` on a synthetic summer `辛`-in-`午` chart), leaving `調候` (`Water / North / black-indigo-deep navy`) invisible whenever `yinde` is in `F1–F4` or `climate.py` returns `None`.
 
 ## Proposed v2 Schema Additions (Backward-Compatible)
 Keep existing top-level fields intact during migration, and add:

@@ -13,8 +13,10 @@ import csv
 import datetime as dt
 import hashlib
 import json
+import os
 import pathlib
 import secrets
+import tempfile
 
 SEAL_SCHEMA = "pillarmind.study-seal/v1"
 LEDGER_FIELDS = (
@@ -164,6 +166,41 @@ def create_post_outcome_seal(
     }
 
 
+def verify_post_outcome_seal(study_dir: pathlib.Path) -> tuple[bool, list[str]]:
+    """Verify the post-outcome manifest, seal hash, link to pre-outcome seal, and artifacts."""
+    errors: list[str] = []
+    post_dir = study_dir / "post_outcome"
+    manifest_path = post_dir / "post_outcome_manifest.json"
+    seal_path = post_dir / "post_outcome_seal.sha256"
+    pre_seal_path = study_dir / "pre_outcome_seal.sha256"
+    if not manifest_path.is_file() or not seal_path.is_file():
+        return False, ["missing post_outcome_manifest.json or post_outcome_seal.sha256"]
+
+    manifest_bytes = manifest_path.read_bytes()
+    actual_seal = sha256_bytes(manifest_bytes)
+    recorded_seal = seal_path.read_text(encoding="utf-8").strip()
+    if actual_seal != recorded_seal:
+        errors.append(f"post_outcome seal mismatch: expected {recorded_seal}, got {actual_seal}")
+
+    manifest = json.loads(manifest_bytes.decode("utf-8"))
+    if pre_seal_path.is_file():
+        expected_pre = pre_seal_path.read_text(encoding="utf-8").strip()
+        if manifest.get("pre_outcome_seal_sha256") != expected_pre:
+            errors.append(
+                f"post_outcome pre_outcome_seal_sha256 mismatch: expected {expected_pre}, got {manifest.get('pre_outcome_seal_sha256')}"
+            )
+
+    for name, rec in (manifest.get("files") or {}).items():
+        fp = post_dir / name
+        if not fp.is_file():
+            errors.append(f"missing post_outcome sealed file: {name}")
+            continue
+        actual_hash = sha256_file(fp)
+        if actual_hash != rec["sha256"]:
+            errors.append(f"post_outcome hash mismatch for {name}: expected {rec['sha256']}, got {actual_hash}")
+    return (not errors), errors
+
+
 def export_hash_ledger_row(study_dir: pathlib.Path) -> dict:
     """Return a non-identifying hash-only ledger row for a verified sealed study."""
     ok, errs = verify_seal(study_dir)
@@ -172,8 +209,13 @@ def export_hash_ledger_row(study_dir: pathlib.Path) -> dict:
 
     manifest = json.loads((study_dir / "blind_manifest.json").read_text(encoding="utf-8"))
     pre_seal = (study_dir / "pre_outcome_seal.sha256").read_text(encoding="utf-8").strip()
-    post_seal_path = study_dir / "post_outcome" / "post_outcome_seal.sha256"
-    post_seal = post_seal_path.read_text(encoding="utf-8").strip() if post_seal_path.is_file() else ""
+    post_dir = study_dir / "post_outcome"
+    post_seal = ""
+    if post_dir.is_dir():
+        post_ok, post_errs = verify_post_outcome_seal(study_dir)
+        if not post_ok:
+            raise ValueError(f"Cannot export hash ledger row; post_outcome seal failed: {post_errs}")
+        post_seal = (post_dir / "post_outcome_seal.sha256").read_text(encoding="utf-8").strip()
 
     return {
         "study_id": manifest["study_id"],
@@ -186,7 +228,7 @@ def export_hash_ledger_row(study_dir: pathlib.Path) -> dict:
 
 
 def append_hash_ledger(study_dir: pathlib.Path, ledger_csv: pathlib.Path) -> dict:
-    """Idempotently record/update a study's hash-only row in a sorted UTF-8 CSV ledger."""
+    """Idempotently and atomically record/update a study's hash-only row in a sorted UTF-8 CSV ledger."""
     row = export_hash_ledger_row(study_dir)
     ledger_csv.parent.mkdir(parents=True, exist_ok=True)
 
@@ -199,8 +241,17 @@ def append_hash_ledger(study_dir: pathlib.Path, ledger_csv: pathlib.Path) -> dic
     rows_by_id[row["study_id"]] = row
 
     ordered = sorted(rows_by_id.values(), key=lambda r: (r["created_at_utc"], r["study_id"]))
-    with ledger_csv.open("w", encoding="utf-8", newline="") as fh:
-        writer = csv.DictWriter(fh, fieldnames=LEDGER_FIELDS, lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(ordered)
+    fd, tmp_name = tempfile.mkstemp(prefix=".ledger_", suffix=".tmp", dir=str(ledger_csv.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
+            writer = csv.DictWriter(fh, fieldnames=LEDGER_FIELDS, lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(ordered)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_name, ledger_csv)
+    except Exception:
+        if os.path.exists(tmp_name):
+            os.unlink(tmp_name)
+        raise
     return row

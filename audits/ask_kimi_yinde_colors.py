@@ -16,7 +16,7 @@ Answer strictly, clearly, and concisely in plain English with exact Classical Ch
 
 USER_PROMPT = """Examine this exact discrepancy on an identity-free 4-pillar chart:
 
-- Four Pillars (`四柱`): 己酉 (Year) · 庚午 (Month) · 辛巳 (Day) · 癸巳 (Hour)
+- Four Pillars (`四柱`): [SYNTHETIC TEST CHART] 戊寅 (Year) · 戊午 (Month) · 辛未 (Day) · 癸巳 (Hour)
 - Day Master (`日主`): 辛 (Yin Metal) born in 午 (mid-summer Fire)
 - Current `pillarmind-yinde` output (Step F rule F1, `review_flag=true`):
   - Strength score: -1.0 (`weak`)
@@ -35,7 +35,7 @@ Correspondence table used by `pillarmind-yinde`:
 
 Answer these 4 focused questions concisely:
 1. **Why did the two recommendations disagree?** (Center/Yellow `土` + West/White `金` vs. North/Black-Dark-Blue `水` + West/White `金` — explain the exact classical split: `扶抑 / 殺印相生` vs. `窮通寶鑑 調候` vs. dry Earth blocking `癸` Water.)
-2. **Which pairing is classically stronger for `辛` Metal in `午` month (`己酉 · 庚午 · 辛巳 · 癸巳`) — or should both `調候` (Water/North) and `扶抑` (Earth/Center + Metal/West) be shown transparently, each labeled by its school?**
+2. **Which pairing is classically stronger for `辛` Metal in `午` month (`戊寅 · 戊午 · 辛未 · 癸巳`) — or should both `調候` (Water/North) and `扶抑` (Earth/Center + Metal/West) be shown transparently, each labeled by its school?**
 3. **Architectural recommendation for `pillarmind-yinde`:** How should `yinde` handle `調候` vs. `扶抑` on extreme Summer (`巳午未`) and Winter (`亥子丑`) charts? Should `調候` ever override `F1`–`F4`, or should `yinde` output separate named slots (`扶抑用神` vs. `調候用神`) instead of one single `"remedy"` row?
 4. **Honesty note on colors/directions/numbers:** Briefly state how to present Five-Element color/direction/number correspondences faithfully (traditional symbolic correspondence, NOT medical or efficacy guarantee, and explicitly citing which school selected the element).
 """

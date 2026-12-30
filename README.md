@@ -1,13 +1,13 @@
-# PillarMind Private Study (Stealth — Local Only)
+# PillarMind Private Study (Private Research Vault)
 
-This repository is the **Da Vinci Private Study** room. It has **no public Git remote** and must never be pushed to a public repository.
+This repository is the **Da Vinci Private Study** room. A **private** GitHub backup remote is permitted only after privacy audit (`CHARTER_AND_STEWARDSHIP.md`); **no public repository** is permitted. Sealed folders (`studies/sealed/`) and offline private-people files (`private_people/`, `vault/`) always stay strictly local and offline.
 
 ## Two-Room Boundary
 
 | Room | Path | Purpose |
 |---|---|---|
-| **Public (Autonomous)** | `c:\Users\PhiKi\Downloads\pillarmind-kimi` (`feat/energy-exchange`) | Live public Time & Season site, Railway API, guarded 1–6 Terrain Mirror. Strictly excludes medical/health, mortality, financial, legal, and predictive claims. |
-| **Private Study (Human-in-the-Loop)** | `c:\Users\PhiKi\Downloads\pillarmind-study` (this folder) | Offline classical audits (Kimi 3.1 Pro), blind retrospective studies of public figures (never private people unless they explicitly ask), explicit-consent personal Q&A, and V9/V10 classical experiments. |
+| **Public (Autonomous)** | `<PILLARMIND_PUBLIC_REPO>` (`feat/energy-exchange`) | Live public Time & Season site, Railway API, guarded 1–6 Terrain Mirror. Strictly excludes medical/health, mortality, financial, legal, and predictive claims. |
+| **Private Study (Human-in-the-Loop)** | `<PILLARMIND_STUDY_REPO>` (this folder) | Offline classical audits (Kimi 3.1 Pro), blind/sealed public-figure studies (never living private people in Git), and V9/V10 classical experiments. |
 
 ## One Math Core
 

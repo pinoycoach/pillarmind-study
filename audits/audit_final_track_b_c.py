@@ -11,7 +11,9 @@ import winreg
 from openai import OpenAI
 
 STUDY_ROOT = pathlib.Path(__file__).resolve().parent.parent
-YINDE_ROOT = pathlib.Path(r"C:\Users\PhiKi\Downloads\pillarmind-yinde")
+YINDE_ROOT = pathlib.Path(
+    os.environ.get("PILLARMIND_YINDE_REPO", str(STUDY_ROOT.parent / "pillarmind-yinde"))
+)
 OUT_FILE = pathlib.Path(__file__).resolve().parent / "kimi_audit_final_track_b_c.md"
 BASE_URL = "https://api.moonshot.ai/v1"
 MODEL = "kimi-k3.1-pro"

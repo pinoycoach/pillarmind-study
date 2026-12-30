@@ -7,7 +7,7 @@ Strictly follows Kimi 3.1 Pro's `exploratory_hour_rectification_hypothesis` prot
   4. Scores each hour `H01`..`H12` (plus a +3-year placebo/null baseline) using
      `models/gemini-decision-1` (`GEMINI_API_KEY`) on 6 pre-registered binary rubric questions.
      ALL identifying strings (names, city, agency titles, birth date) are stripped from
-     the classifier payload so scoring cannot rely on memorized biography.
+     the classifier payload (reduces direct identity cueing; does not prove total amnesia).
   5. Attaches a separate `post_outcome/` seal with the attributed public-office milestones,
      full score table, null comparison, and honest epistemic limits.
   6. Verifies the pre-outcome seal remains intact and updates `ledger/sealed_hashes.csv`.
@@ -33,7 +33,9 @@ import seal_study  # noqa: E402
 import study_env  # noqa: E402
 from resolver import resolve_chart  # noqa: E402
 
-YINDE_ROOT = pathlib.Path(r"C:\Users\PhiKi\Downloads\pillarmind-yinde")
+YINDE_ROOT = pathlib.Path(
+    os.environ.get("PILLARMIND_YINDE_REPO", str(STUDY_ROOT.parent / "pillarmind-yinde"))
+)
 sys.path.insert(0, str(YINDE_ROOT))
 import yinde  # noqa: E402
 
@@ -196,12 +198,7 @@ def get_gemini_key() -> str:
                 return str(rval).strip()
     except OSError:
         pass
-    env_file = pathlib.Path(r"C:\Users\PhiKi\Downloads\pillarmind-kimi\.env")
-    if env_file.is_file():
-        for line in env_file.read_text(encoding="utf-8", errors="ignore").splitlines():
-            if line.strip().startswith("GEMINI_API_KEY="):
-                return line.split("=", 1)[1].strip().strip('"').strip("'")
-    raise SystemExit("GEMINI_API_KEY not found.")
+    raise SystemExit("GEMINI_API_KEY not found in environment or HKCU\\Environment.")
 
 
 def assert_no_leaks(obj: object, label: str) -> None:

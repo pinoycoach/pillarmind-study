@@ -9,7 +9,9 @@ import winreg
 from openai import OpenAI
 
 BASE_URL = "https://api.moonshot.ai/v1"
-REPO = pathlib.Path(r"c:\Users\PhiKi\Downloads\pillarmind-kimi")
+REPO = pathlib.Path(
+    os.environ.get("PILLARMIND_KIMI_REPO", str(pathlib.Path(__file__).resolve().parent.parent.parent / "pillarmind-kimi"))
+)
 OUT_DIR = pathlib.Path(__file__).resolve().parent
 
 

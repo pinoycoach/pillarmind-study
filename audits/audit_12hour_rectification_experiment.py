@@ -18,9 +18,11 @@ import zipfile
 from openai import OpenAI
 
 ZIP_PATH = pathlib.Path(
-    r"C:\Users\PhiKi\.gemini\antigravity\brain\8f06bfba-3bd5-4309-a605-4555e7f847eb\.user_uploaded\media_1798315944199_d939bffe.zip"
+    os.environ.get("PILLARMIND_RECTIFICATION_ZIP", "")
 )
-YINDE_ROOT = pathlib.Path(r"C:\Users\PhiKi\Downloads\pillarmind-yinde")
+YINDE_ROOT = pathlib.Path(
+    os.environ.get("PILLARMIND_YINDE_REPO", str(pathlib.Path(__file__).resolve().parent.parent.parent / "pillarmind-yinde"))
+)
 OUT_FILE = pathlib.Path(__file__).resolve().parent / "kimi_12hour_rectification_review.md"
 BASE_URL = "https://api.moonshot.ai/v1"
 MODEL = "kimi-k3.1-pro"
@@ -45,7 +47,7 @@ WINDOW_MAP = {
 }
 
 SYSTEM_PROMPT = """You are a senior Classical Chinese BaZi (子平八字) scholar, statistical methodologist, and research-integrity auditor.
-You are given an **ANONYMOUS** three-pillar natal chart (`戊午年 · 丁巳月 · 癸巳日`, female) plus deterministic resolver and `yinde` outputs across all **12 possible two-hour birth pillars (`子` through `亥`)** and the `hour_unknown` baseline.
+You are given an **identity-stripped** three-pillar natal chart (`戊午年 · 丁巳月 · 癸巳日`, female) plus deterministic resolver and `yinde` outputs across all **12 possible two-hour birth pillars (`子` through `亥`)** and the `hour_unknown` baseline.
 
 Notice that ALL identifying metadata (name, exact birth date, birthplace, timezone) has been stripped. Do NOT attempt to guess who this person is.
 

@@ -10,7 +10,12 @@ import winreg
 
 from openai import OpenAI
 
-PUBLIC_REPO = pathlib.Path(r"c:\Users\PhiKi\Downloads\pillarmind-kimi\.claude\worktrees\energy-exchange")
+PUBLIC_REPO = pathlib.Path(
+    os.environ.get(
+        "PILLARMIND_PUBLIC_REPO",
+        str(pathlib.Path(__file__).resolve().parent.parent.parent / "pillarmind-kimi" / ".claude" / "worktrees" / "energy-exchange"),
+    )
+)
 OUT_FILE = pathlib.Path(__file__).resolve().parent / "kimi_audit_3_public_readings.md"
 BASE_URL = "https://api.moonshot.ai/v1"
 MODEL = "kimi-k3.1-pro"

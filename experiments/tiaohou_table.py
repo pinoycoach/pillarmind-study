@@ -399,10 +399,15 @@ def _build_registry(seeds: list[TiaohouEntry]) -> types.MappingProxyType:
                 else:
                     clauses = ()
                     enc_status = "unencoded"
+                resolved_text_status = (
+                    seed.text_status
+                    if seed and seed.text_status == "scan_double_checked"
+                    else "secondary_transcribed"
+                )
                 raw[(stem, branch)] = TiaohouEntry(
                     day_stem=stem,
                     month_branch=branch,
-                    text_status="secondary_transcribed",
+                    text_status=resolved_text_status,
                     applicability_status=p["applicability_status"],
                     encoding_status=enc_status,
                     witnesses=(wiki_witness, *(seed.witnesses if seed else ())),
@@ -449,8 +454,13 @@ def validate_registry(registry=TIAOHOU_120) -> list[str]:
         if entry.engine_eligible:
             if not entry.base_passage_diplomatic or not entry.witnesses:
                 errors.append(f"engine_eligible entry ({stem}, {branch}) missing diplomatic text or witness")
-            if not any(w.scan_sha256 for w in entry.witnesses):
-                errors.append(f"engine_eligible entry ({stem}, {branch}) missing scan_sha256")
+            if not any(
+                w.scan_sha256
+                and w.source_type in ("scan", "printed_edition")
+                and "wikisource" not in w.edition_title.lower()
+                for w in entry.witnesses
+            ):
+                errors.append(f"engine_eligible entry ({stem}, {branch}) missing printed-edition scan_sha256")
         for clause in entry.clauses:
             if clause.kind not in VALID_CLAUSE_KINDS:
                 errors.append(f"Invalid clause kind {clause.kind!r} in ({stem}, {branch})")

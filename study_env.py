@@ -15,8 +15,8 @@ import sys
 
 STUDY_ROOT = pathlib.Path(__file__).resolve().parent
 EXPERIMENTS_DIR = STUDY_ROOT / "experiments"
-_DEFAULT_PUBLIC_REPO = pathlib.Path(
-    r"c:\Users\PhiKi\Downloads\pillarmind-kimi\.claude\worktrees\energy-exchange"
+_DEFAULT_PUBLIC_REPO = (
+    STUDY_ROOT.parent / "pillarmind-kimi" / ".claude" / "worktrees" / "energy-exchange"
 )
 
 PUBLIC_REPO = pathlib.Path(

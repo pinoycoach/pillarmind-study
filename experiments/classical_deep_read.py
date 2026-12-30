@@ -1,9 +1,11 @@
 """Private Study — Four-Classic Deep Read Runner (uses REMOTE Moonshot API).
 
 NOTE ON DATA GOVERNANCE:
-  - Although this repository has zero Git remotes, running this script TRANSMITS
-    the identity-stripped Stage 1 structural JSON to `https://api.moonshot.ai/v1`.
-  - For non-public persons, obtain explicit consent before running.
+  - This repository permits a private GitHub backup remote after privacy audit
+    (never a public repository, and never living private individuals' data in Git).
+  - Running this script TRANSMITS the identity-stripped Stage 1 structural JSON
+    to `https://api.moonshot.ai/v1`; for non-public persons, obtain explicit consent
+    covering remote API processing before running.
   - Every run creates a NEW immutable SHA-256 sealed folder inside `studies/sealed/`
     (gitignored) — previous studies are never overwritten.
 """
@@ -16,9 +18,6 @@ import os
 import pathlib
 import re
 import sys
-import winreg
-
-from openai import OpenAI
 
 STUDY_ROOT = pathlib.Path(__file__).resolve().parent.parent
 if str(STUDY_ROOT) not in sys.path:
@@ -73,10 +72,13 @@ def get_api_key() -> str:
     key = os.environ.get("MOONSHOT_API_KEY")
     if key:
         return key.strip()
-    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Environment") as reg:
-        val, _ = winreg.QueryValueEx(reg, "MOONSHOT_API_KEY")
-        if val:
-            return str(val).strip()
+    if sys.platform == "win32":
+        import winreg
+
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Environment") as reg:
+            val, _ = winreg.QueryValueEx(reg, "MOONSHOT_API_KEY")
+            if val:
+                return str(val).strip()
     raise SystemExit("MOONSHOT_API_KEY not found in environment or HKCU\\Environment.")
 
 
@@ -114,7 +116,7 @@ def strip_identity(fm: dict) -> dict:
 
 
 def assert_no_identity_leaks(obj: object, forbidden_substrings: list[str], path: str = "$") -> None:
-    """Recursively verify no forbidden identity token appears anywhere in a payload."""
+    """Recursively token-guard a payload against forbidden string/numeric identity tokens."""
     if isinstance(obj, dict):
         for k, v in obj.items():
             assert_no_identity_leaks(k, forbidden_substrings, f"{path}.<key:{k}>")
@@ -122,7 +124,8 @@ def assert_no_identity_leaks(obj: object, forbidden_substrings: list[str], path:
     elif isinstance(obj, (list, tuple)):
         for i, item in enumerate(obj):
             assert_no_identity_leaks(item, forbidden_substrings, f"{path}[{i}]")
-    elif isinstance(obj, str):
+    elif isinstance(obj, (str, int, float)) and not isinstance(obj, bool):
+        text = str(obj)
         for secret in forbidden_substrings:
             if not secret:
                 continue
@@ -131,7 +134,7 @@ def assert_no_identity_leaks(obj: object, forbidden_substrings: list[str], path:
                 if re.fullmatch(r"[A-Za-z]+", secret) and len(secret) <= 6
                 else re.escape(secret)
             )
-            if re.search(pattern, obj, re.IGNORECASE):
+            if re.search(pattern, text, re.IGNORECASE):
                 raise ValueError(f"Identity leak detected at {path}: matched forbidden token")
 
 
@@ -175,6 +178,8 @@ def main() -> None:
 
     payload = build_payload(birth, city, sex, hour_known=hour_known)
     user_text = "Identity-stripped Stage 1 Resolved Field Maps:\n\n" + json.dumps(payload, ensure_ascii=False, indent=2)
+
+    from openai import OpenAI
 
     client = OpenAI(api_key=get_api_key(), base_url=BASE_URL, timeout=600.0, max_retries=0)
     print(f"Streaming private Four-Classic deep read to REMOTE API {MODEL} ({len(user_text):,} chars)...", flush=True)

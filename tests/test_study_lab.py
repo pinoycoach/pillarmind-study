@@ -45,10 +45,39 @@ def test_tiaohou_registry_is_valid_immutable_and_has_zero_eligible_until_scanned
 
 
 def test_upstream_follower_fix_bundle_matches_contract():
+    import importlib.util
+
     patch_dir = STUDY_ROOT / "experiments" / "yinde_upstream_patch"
     assert (patch_dir / "follower_fix.py").is_file()
     assert (patch_dir / "tiaohou_stem_fix.md").is_file()
     assert (patch_dir / "dual_slot_design.md").is_file()
+
+    # Load and execute follower_fix.py directly against yinde.tables in a temp package namespace.
+    pkg_name = "_yinde_patch_test_pkg"
+    pkg = types.ModuleType(pkg_name)
+    pkg.__path__ = [str(patch_dir)]
+    sys.modules[pkg_name] = pkg
+    import yinde.tables as yt  # noqa: E402
+    sys.modules[f"{pkg_name}.tables"] = yt
+    try:
+        spec = importlib.util.spec_from_file_location(f"{pkg_name}.follower_fix", patch_dir / "follower_fix.py")
+        mod = importlib.util.module_from_spec(spec)
+        assert spec and spec.loader
+        spec.loader.exec_module(mod)
+
+        # Valid 4-pillar chart with no support stems (Day Master 甲 Wood; Fire=4 beats Earth=3).
+        pillars = {"year": "丙午", "month": "戊午", "day": "甲戌", "hour": "庚申"}
+        hidden = {"午": ["丁"], "戌": ["戊"], "申": ["庚"]}
+        assert mod.follower_gate(pillars, hidden, "weak", {"water": 0, "fire": 4, "wood": 1, "metal": 0, "earth": 3}) == "fire"
+        # Tie -> returns None (leaves open).
+        assert mod.follower_gate(pillars, hidden, "weak", {"water": 0, "fire": 3, "wood": 1, "metal": 0, "earth": 3}) is None
+        # 3-pillar chart without hour -> no KeyError.
+        pillars_3 = {"year": "丙午", "month": "戊午", "day": "甲戌"}
+        assert mod.follower_gate(pillars_3, hidden, "weak", {"water": 0, "fire": 4, "wood": 1, "metal": 0, "earth": 2}) == "fire"
+    finally:
+        sys.modules.pop(f"{pkg_name}.follower_fix", None)
+        sys.modules.pop(f"{pkg_name}.tables", None)
+        sys.modules.pop(pkg_name, None)
 
 
 def test_dual_slot_keeps_unverified_rows_non_operational_and_tristate():
@@ -78,11 +107,9 @@ def test_raw_stem_presence_separates_day_master_self():
 
 
 def test_fixed_follower_gate_flags_open_tie_and_picks_actual_max():
-    pillars = {"year": "丁巳", "month": "戊午", "day": "甲戌", "hour": "壬子"}
-    hidden = {"巳": ["丙", "庚", "戊"], "午": ["丁", "己"], "戌": ["戊", "辛", "丁"], "子": ["癸"]}
-    # Remove hidden support to isolate tally dominance check.
-    no_support_hidden = {"巳": ["丙"], "午": ["丁"], "戌": ["戊"], "子": ["庚"]}
-    clean_pillars = {"year": "丙巳", "month": "戊午", "day": "甲戌", "hour": "庚申"}
+    # Valid sexagenary pillars with realistic hidden stems that exclude support for 甲 Wood.
+    no_support_hidden = {"午": ["丁"], "戌": ["戊"], "申": ["庚"]}
+    clean_pillars = {"year": "丙午", "month": "戊午", "day": "甲戌", "hour": "庚申"}
     tie = dual_slot_yinde.fixed_follower_gate(
         clean_pillars, no_support_hidden, "weak", {"water": 0, "fire": 3, "wood": 1, "metal": 0, "earth": 3}
     )
@@ -91,6 +118,47 @@ def test_fixed_follower_gate_flags_open_tie_and_picks_actual_max():
         clean_pillars, no_support_hidden, "weak", {"water": 0, "fire": 4, "wood": 1, "metal": 0, "earth": 3}
     )
     assert clear["status"] == "candidate_follower" and clear["element"] == "fire"
+
+
+def test_dual_slot_emits_eligible_tiaohou_even_when_hour_unknown():
+    fm = resolve_chart(*SYNTH_3P, hour_known=False)
+    proj = dual_slot_yinde.project_v1(fm)
+    dm_stem = proj["pillars"]["day"][0]
+    month_branch = proj["pillars"]["month"][1]
+    printed_witness = tiaohou_table.Witness(
+        witness_id="synth-printed-1",
+        work_title="窮通寶鑑 (synthetic test)",
+        attribution_layer="原文",
+        source_type="scan",
+        locator="juan 1, p. 1",
+        edition_title="Synthetic Printed Test Edition",
+        scan_sha256="a" * 64,
+    )
+    eligible_entry = tiaohou_table.TiaohouEntry(
+        day_stem=dm_stem,
+        month_branch=month_branch,
+        text_status="scan_double_checked",
+        applicability_status="month_specific",
+        encoding_status="reviewed_complete",
+        witnesses=(printed_witness,),
+        base_passage_diplomatic="synthetic diplomatic text",
+        clauses=(
+            tiaohou_table.Clause(
+                clause_id="synth-eligible-1",
+                kind="ordered",
+                operator="SEQUENCE",
+                stems=(tiaohou_table.StemSpec("癸", role="主", priority=1, presence="unspecified", polarity="required"),),
+                condition_text="synthetic eligible clause",
+            ),
+        ),
+    )
+    assert tiaohou_table.validate_registry(
+        {**dict(tiaohou_table.TIAOHOU_120), (dm_stem, month_branch): eligible_entry}
+    ) == []
+    out = dual_slot_yinde.evaluate_dual_slot(fm, registry_override={(dm_stem, month_branch): eligible_entry})
+    assert out["hour_known"] is False
+    assert out["schools_diverge"] is None
+    assert any("調候" in r["school"] for r in out["remedies"])
 
 
 def test_season_caveat_distinguishes_winter_from_summer():
@@ -128,6 +196,13 @@ def test_two_stage_seal_detects_tampering_and_refuses_overwrite(tmp_path):
         comparison_md="comparison",
     )
     assert post["pre_outcome_seal_sha256"] == info["pre_outcome_seal_sha256"]
+
+    # Tamper with post_outcome_comparison.md -> verify_post_outcome_seal & ledger export must fail.
+    (sdir / "post_outcome" / "post_outcome_comparison.md").write_text("tampered post", encoding="utf-8")
+    pok, perrs = seal_study.verify_post_outcome_seal(sdir)
+    assert pok is False and any("post_outcome_comparison.md" in e for e in perrs)
+    with pytest.raises(ValueError, match="post_outcome seal failed"):
+        seal_study.export_hash_ledger_row(sdir)
 
     # Tamper with blind_read.md -> verify_seal must fail.
     (sdir / "blind_read.md").write_text("tampered", encoding="utf-8")
@@ -206,3 +281,21 @@ def test_gitignore_blocks_private_vault_and_sealed_studies():
         or "/.env" in p
     ]
     assert forbidden == [], f"Forbidden private files tracked in git: {forbidden}"
+
+    sample_private_paths = [
+        "studies/_private_note.md",
+        "studies/_private_payload.json",
+        "audits/foo_private_helper.py",
+        "audits/foo_private_dump.txt",
+        "ledger/foo_private_map.csv",
+        "logs/foo_private_trace.jsonl",
+        "logs/foo_private_run.log",
+        "studies/sealed/study-test/blind_read.md",
+        "private_people/quarantine/item.md",
+    ]
+    for sample in sample_private_paths:
+        res = subprocess.run(
+            ["git", "-C", str(STUDY_ROOT), "check-ignore", "-q", sample],
+            check=False,
+        )
+        assert res.returncode == 0, f".gitignore failed to ignore private path: {sample}"

@@ -17,6 +17,9 @@ __pycache__/
 *.pyc
 
 # Raw personal chart outputs and sealed study packages
+*_private_*
 *_private_*.json
 *_private_*.md
+*_private_*.log
+*_private_*.jsonl
 studies/sealed/
